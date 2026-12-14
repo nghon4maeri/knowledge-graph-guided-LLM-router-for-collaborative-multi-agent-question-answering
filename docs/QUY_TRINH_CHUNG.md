@@ -71,15 +71,20 @@ T4 không hỗ trợ bf16 và không có kernel 4-bit nhanh, nên các model ch�
 
 | Backbone ID | Model Hugging Face | Định dạng trên T4 | Trạng thái |
 | --- | --- | --- | --- |
-| `BACKBONE::qwen2p5_7b_turbo` | `Qwen/Qwen2.5-7B-Instruct` | fp16, 2 card | Chạy được, cần sửa dtype trong script |
-| `BACKBONE::llama3_8b_lite` | `meta-llama/Meta-Llama-3-8B-Instruct` | fp16, 2 card | Chạy được, cần sửa dtype; model gated, cần `HF_TOKEN` |
-| `BACKBONE::gpt_oss_20b` | `openai/gpt-oss-20b` | MXFP4 | **Phải chạy thử**: kernel MXFP4 có thể không hỗ trợ T4 |
-| `BACKBONE::mixtral_8x7b` | `nm-testing/Mixtral-8x7B-Instruct-v0.1-W4A16-quantized` | 4-bit, 2 card | **Rủi ro cao**: khoảng 25 GB trên 32 GB, kernel 4-bit có thể không chạy trên T4 |
+**Bước 4 đã xong cho cả 4 dataset (2026-12-13)**: 48.000 cặp (4 dataset × 500 câu × 24 agent), dataset Kaggle công khai `namnguynnnn/agentrouter-answer-cache`. Model thực tế đã dùng:
 
-**Phương án dự phòng** (quyết định sau buổi chạy thử ở mục 5):
-- Mixtral không chạy được → thay bằng `mistralai/Mistral-7B-Instruct-v0.3` (fp16, vẫn họ Mistral).
-- gpt-oss không chạy được → thay bằng một model 7–8B của nhà phát triển khác, để vẫn giữ được 4 họ model khác nhau. Sự khác biệt giữa các họ là tiền đề của paper.
-- Đổi model bằng `--model_map_json`, giữ nguyên backbone ID để không phải sửa `roles.json`.
+| Backbone ID | Model | Engine | Thời gian (cả 4 dataset) | Output bị cắt |
+| --- | --- | --- | --- | --- |
+| `BACKBONE::qwen2p5_7b_turbo` | `Qwen/Qwen2.5-7B-Instruct` | vLLM, fp16, 2 card | 115 phút | 0% |
+| `BACKBONE::llama3_8b_lite` | `NousResearch/Meta-Llama-3-8B-Instruct` (bản không gated) | vLLM, fp16, 2 card | 121 phút | 0% |
+| `BACKBONE::mixtral_8x7b` | `TheBloke/Mixtral-8x7B-Instruct-v0.1-GPTQ` | vLLM, GPTQ 4-bit, `--max_model_len 4096` | 216 phút | 1,7% |
+| `BACKBONE::gpt_oss_20b` | `ggml-org/gpt-oss-20b-GGUF` (MXFP4) | llama.cpp (`scripts/precompute_cache_llamacpp.py`) | 579 phút | 2,35% |
+
+Những gì **không** chạy được trên T4 (sm75), để khỏi thử lại:
+- gpt-oss MXFP4 trên vLLM: cần sm80. Bản W4A16 với 2 card: lỗi chia hết group size (1440 / 64).
+- Mixtral AWQ trên vLLM: chạy không báo lỗi nhưng mọi câu trả lời là "should should ...". Sanity check giờ bắt buộc đáp án phải chứa "Paris", và notebook loại cache nếu hơn 50% câu trả lời giống nhau.
+
+Notebook: `notebooks/kaggle_step4_big.ipynb` (Mixtral, gpt-oss; tự chuyển sang llama.cpp khi vLLM lỗi).
 
 ### Sinh câu trả lời của agent
 
@@ -300,17 +305,32 @@ Mọi con số đưa vào bảng chung là EM/F1 trên test (100 câu), tính b�
 4. **3 lần chạy** dùng chung một cache, chỉ khác `--seed` của router. Router train vài phút trên CPU nên gần như không tốn tài nguyên.
 5. LLM-Blender, HybridLLM, GraphRouter: chưa làm trong đợt này.
 
-**Bảng kết quả chung (F1 / EM trên test)**
+**Bảng kết quả chung (F1 trên test, 100 câu, 24 agent, seed 0/1/2)**
+
+Chạy trên Kaggle bằng `notebooks/kaggle_step56_router.ipynb` (2026-12-14). Bảng đầy đủ kèm EM và K từng seed: `results/<dataset>/results.md`.
 
 | Phương pháp | HotpotQA | 2Wiki | NewsQA | TriviaQA |
 | --- | --- | --- | --- | --- |
-| Average |  |  |  |  |
-| Majority vote |  |  |  |  |
-| Best LLM |  |  |  |  |
-| Best agent |  |  |  |  |
-| AgentRouter, K chọn trên val |  |  |  |  |
-| AgentRouter, K = 24 |  |  |  |  |
-| Oracle |  |  |  |  |
+| Average | 54.41 | 55.88 | 58.46 | 46.07 |
+| Majority vote | 59.87 | 57.62 | 61.32 | 50.27 |
+| Best LLM | 63.37 | 74.22 | 61.30 | 47.72 |
+| Best agent | 64.39 | 75.74 | 61.28 | 47.24 |
+| AgentRouter, K chọn trên val | 64.12 ± 0.65 | 75.08 ± 0.00 | 61.71 ± 0.49 | **51.37 ± 0.61** |
+| AgentRouter, K = 24 | 64.89 ± 0.58 | 77.20 ± 0.00 | 61.70 ± 0.36 | 51.06 ± 1.46 |
+| A1 prior cố định, K chọn trên val | **64.71** | **77.20** | 61.49 | 48.68 |
+| A2 không message passing, K chọn trên val | 64.09 ± 2.11 | 75.90 ± 1.13 | **62.35 ± 0.33** | 48.87 ± 2.25 |
+| A3 bỏ cạnh agent→entity, K chọn trên val | 64.19 ± 0.28 | 76.12 ± 1.80 | 62.13 ± 0.48 | 50.57 ± 0.38 |
+| A4 loss CE, K chọn trên val | 64.07 ± 0.36 | 75.08 ± 0.00 | 61.41 ± 0.18 | 50.71 ± 1.98 |
+| Oracle | 77.35 | 86.32 | 76.90 | 68.94 |
+
+Paper (TriviaQA): majority 50.16, best agent 59.33, oracle 71.78, AgentRouter K = 24 63.36.
+
+**Nhận xét**
+- AgentRouter hơn majority vote ở HotpotQA (+4,3) và 2Wiki (+17,5), nhưng chỉ ngang best agent. Hơn best agent rõ nhất ở TriviaQA (+4,1), nơi không có backbone nào trội hẳn.
+- Các ablation đều nằm trong khoảng ±1–2 điểm so với AgentRouter, thường trong độ lệch giữa các seed. A1 (không train, không graph) bằng hoặc hơn AgentRouter ở HotpotQA và 2Wiki. **Chưa thấy bằng chứng graph hay message passing giúp router** trong cấu hình này; chỉ có TriviaQA là AgentRouter hơn A1 và A2 khoảng 2,5 điểm.
+- Nhiều lần chạy chọn checkpoint ở epoch 1 (ví dụ 2Wiki: cả 3 seed, độ lệch 0.00): val F1 không tăng sau epoch đầu. Với 100 câu val, việc chọn checkpoint và chọn K rất nhiễu.
+- 6 role của cùng backbone trả lời giống hệt nhau ở 62–72% câu; độ đa dạng đến từ backbone chứ không từ role.
+- Điểm tuyệt đối thấp hơn paper: model 4-bit, `max_tokens` 128 và context bị cắt 3500 ký tự.
 
 **Việc cần làm trước bước 5**
 - [x] Thêm `--seed` vào `scripts/train_router.py` (PR #3).
@@ -357,10 +377,11 @@ python scripts/ablation_fixed_prior.py --train_pt_path $D/train_pyg.pt --val_pt_
 | Cách lấy mẫu NewsQA | Slice cố định, test = `validation[100:200]` | 300 / 100 / 100 câu có đáp án đầu tiên; test = dòng 149–283 |
 | Question type NewsQA, TriviaQA | Không nói rõ (Phụ lục B.3: quét từ khóa câu hỏi) | Chưa gắn (cần `OPENAI_API_KEY`); model dùng `type_proj` từ câu hỏi |
 | Cạnh agent→entity | Agent tự chọn entity bằng LLM | Heuristic (`--use_llm 0`) |
-| Cách gọi backbone | API Together | vLLM local trên Kaggle 2× T4, fp16 |
-| Qwen / Llama | Bản Turbo / Lite | Bản Instruct gốc |
-| Mixtral | Bản đầy đủ | 4-bit, hoặc thay bằng Mistral-7B nếu không chạy được |
-| gpt-oss-20b | Có | Có, hoặc thay thế nếu không chạy được trên T4 |
+| Cách gọi backbone | API Together | Local trên Kaggle 2× T4: vLLM (Qwen, Llama, Mixtral), llama.cpp (gpt-oss) |
+| Qwen / Llama | Bản Turbo / Lite | Bản Instruct gốc, fp16 |
+| Mixtral | Bản đầy đủ | GPTQ 4-bit, `max_model_len` 4096 |
+| gpt-oss-20b | Có | GGUF MXFP4 qua llama.cpp |
+| Số câu val / test | Không ghi rõ | 100 / 100, nên chọn checkpoint và K khá nhiễu |
 
 ---
 
@@ -389,7 +410,9 @@ PR #1, #2, #3 đã merge vào `main` (2026-12-09). Mọi người `git pull orig
 ## 13. Việc còn mở
 
 - [ ] Số tài khoản Kaggle đã xác minh số điện thoại (quyết định cách chia backbone ở mục 1).
-- [ ] Kết quả chạy thử (mục 5): chốt model thay thế cho Mixtral và gpt-oss nếu cần.
+- [x] Chốt model cho Mixtral và gpt-oss: giữ cả hai (GPTQ trên vLLM, GGUF trên llama.cpp), xem mục 3.
+- [x] Bước 4–6 và ablation A1–A4 cho cả 4 dataset (2026-12-14), xem mục 8.
+- [ ] PR #11 (TriviaQA) dùng bộ backbone khác (Falcon3/Mistral, seed 42–44); kết quả TriviaQA trong mục 8 dùng bộ 4 backbone chung. Thống nhất giữ bảng nào.
 - [x] Sửa `precompute_cache_vllm.py`: dùng fp16 trên T4 (PR #3; chọn tự động, ép tay bằng `--dtype`).
 - [x] Merge PR #1, #2, #3 vào `main` (2026-12-09).
 - [x] Huy: đã sửa trong PR #1 trước khi merge — `max_tokens_oss` mặc định 4096 và in số output bị cắt, tự ép `max_workers=1` khi spaCy chạy GPU, temperature mặc định 0.2.
