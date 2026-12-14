@@ -63,7 +63,7 @@ Lượt tạo cache gốc có tại [Kaggle Cache Builder, Version 1](https://ww
 Từ thư mục gốc của repo, chạy lệnh sau với Python 3.10+ và Matplotlib:
 
 ```bash
-python3 benchmarks/triviaqa/triviaqa_statistics.py \
-  benchmarks/triviaqa/results/final_results.csv \
-  --output-dir benchmarks/triviaqa/charts
+python3 results/triviaqa_pr11/triviaqa_statistics.py \
+  results/triviaqa_pr11/results/final_results.csv \
+  --output-dir results/triviaqa_pr11/charts
 ```

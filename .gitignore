@@ -6,3 +6,8 @@ data/
 runs/
 .env
 cache/
+
+# Local-only material
+reference/
+.ipynb_checkpoints/
+*.egg-info/
