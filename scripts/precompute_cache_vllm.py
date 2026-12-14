@@ -461,10 +461,12 @@ def main():
         sanity_fr = getattr(sanity_first, "finish_reason", None) if sanity_first else None
         sanity_ans = clean_answer(sanity_raw, max_answer_words=10, finish_reason=sanity_fr, is_oss=is_oss)
         print(f"[SanityCheck] {bb} finish_reason={sanity_fr!r} raw={sanity_raw[:160]!r} -> cleaned={sanity_ans!r}")
-        if not sanity_raw or sanity_ans.lower() == "no answer":
+        # Require the right answer, not just a non-empty one: Mixtral AWQ on T4 passed a
+        # non-empty check while emitting "should should ..." for every prompt.
+        if "paris" not in sanity_ans.lower():
             cleanup_vllm(llm)
             raise RuntimeError(
-                f"Sanity check FAILED for {bb} ({hf_model}): got empty/'No answer' output (raw={sanity_raw!r}). "
+                f"Sanity check FAILED for {bb} ({hf_model}): expected 'Paris', got {sanity_ans!r} (raw={sanity_raw!r}). "
                 f"Aborting before writing bad entries to cache."
             )
 
