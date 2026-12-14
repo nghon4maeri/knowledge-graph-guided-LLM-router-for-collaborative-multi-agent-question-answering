@@ -140,12 +140,36 @@ Toàn bộ khác biệt so với paper: mục 11 của `docs/QUY_TRINH_CHUNG.md`
 
 ---
 
-## 8. Hướng tiếp theo (ACL 2027)
+## 8. Hướng tiếp theo và hội nghị mục tiêu
 
-1. **Chọn bộ agent theo độ bổ trợ** thay vì backbone × role: role gần như không tạo đa dạng, còn khoảng cách tới oracle chủ yếu nằm ở các câu chỉ một backbone trả lời đúng (10–17 câu mỗi dataset).
-2. **Routing trước khi gọi LLM, có tính chi phí**: hiện router cần câu trả lời của cả 24 agent rồi mới vote. Mỗi câu tốn 24 lần gọi; gpt-oss chiếm phần lớn thời gian (579/1.031 phút GPU).
-3. **Đánh giá kỹ giá trị của knowledge graph**: chạy lại ablation với val/test lớn hơn (500 câu) và cạnh agent→entity do LLM chọn, để biết kết quả "graph không giúp" là do cấu hình hay là bản chất.
-4. **So với các router khác** (LLM-Blender, HybridLLM, GraphRouter) trên cùng cache.
+### 8.1 Hướng nghiên cứu
+
+1. **Đánh giá lại giá trị của knowledge graph trong routing** (hướng phân tích): chạy lại ablation với val/test lớn hơn (500 câu), cạnh agent→entity do LLM chọn, và thêm dataset. Mục tiêu: trả lời chắc chắn "graph có giúp router không, khi nào giúp". Kết quả hiện tại (A1 không train bằng router ở 2/4 dataset; chỉ TriviaQA có lợi) đã là điểm khởi đầu.
+2. **Chọn bộ agent theo độ bổ trợ** thay vì backbone × role: role gần như không tạo đa dạng, còn khoảng cách tới oracle chủ yếu nằm ở các câu chỉ một backbone trả lời đúng (10–17 câu mỗi dataset).
+3. **Routing trước khi gọi LLM, có tính chi phí** (hướng phương pháp): hiện router cần câu trả lời của cả 24 agent rồi mới vote, mỗi câu tốn 24 lần gọi; gpt-oss chiếm phần lớn thời gian (579/1.031 phút GPU). Router chọn agent chỉ từ câu hỏi và graph, đánh đổi F1 với chi phí.
+4. **So với các router khác** (LLM-Blender, HybridLLM, GraphRouter, RouterBench-style baselines) trên cùng cache. Bắt buộc cho mọi hướng trên.
+
+### 8.2 Hội nghị còn hạn nộp (tính từ 2026-12-14)
+
+ACL 2027 không còn là mục tiêu. Các hạn dưới đây cần kiểm tra lại trên trang chính thức trước khi lên kế hoạch; những hạn ghi "ước tính" chưa được công bố.
+
+| Hội nghị | Hạn nộp | Còn | Hợp với hướng | Đánh giá |
+| --- | --- | --- | --- | --- |
+| IJCAI 2027 | Abstract ~4/1, paper ~11/1/2027 (đã công bố) | ~4 tuần | 1 | Quá gấp: chưa có val/test lớn và baseline router khác. Không khuyến nghị |
+| ICML 2027 | Abstract 14/1, paper 22/1/2027 (đã công bố, 8 trang) | ~5 tuần | 3 | Gấp; cần phương pháp mới có kết quả vượt baseline rõ. Chỉ nộp nếu hướng 3 có kết quả trước ~10/1 |
+| KDD 2027 (cycle 2) | ~25/1 hoặc tháng 2/2027 (chưa xác nhận) | 6–8 tuần | 1, 3 | Hợp chủ đề graph + routing; kiểm tra ngày chính thức |
+| COLM 2027 | ~cuối tháng 3/2027 (ước tính) | ~15 tuần | 1, 2 | **Khuyến nghị chính**: đủ thời gian chạy lại với 500 câu val/test và so với router khác; chủ đề LLM routing / multi-agent rất hợp |
+| NeurIPS 2027 | ~đầu tháng 5/2027 (ước tính) | ~20 tuần | 2, 3 | Mục tiêu cho bản phương pháp đầy đủ (routing có tính chi phí) |
+| EMNLP 2027 (qua ARR) | ~cuối tháng 5/2027 (ước tính) | ~23 tuần | 1, 2 | Dự phòng cho bản phân tích nếu COLM không kịp hoặc bị từ chối |
+
+### 8.3 Kế hoạch đề xuất
+
+- **Đến cuối 12/2026**: mở rộng val/test lên 500 câu mỗi dataset (cache hiện chỉ có 300 + 100 + 100 câu, nên phải sinh thêm khoảng 800 câu × 24 agent mỗi dataset ở bước 4; tốn nhiều giờ GPU nhất là gpt-oss), chạy lại bước 5–6 và A1–A4; thêm GraphRouter và một router dạng classifier trên embedding câu hỏi.
+- **Tháng 1/2027**: quyết định có theo ICML / KDD không dựa trên kết quả hướng 3. Nếu router vẫn không vượt A1 rõ ràng, chuyển hẳn sang bài phân tích (hướng 1 + 2).
+- **Tháng 2–3/2027**: viết bài cho COLM 2027.
+- **Tháng 4–5/2027**: bản phương pháp (hướng 3) cho NeurIPS 2027; EMNLP 2027 làm dự phòng.
+
+Nguồn hạn nộp: [ICML 2027 Call for Papers](https://icml.cc/Conferences/2027/CallForPapers), [IJCAI 2027](https://trybibby.com/conference-deadlines/ai), [KDD/NeurIPS/COLM 2027](https://saiconference.com/blog/ai-conference-deadlines), [EMNLP 2027 (ước tính)](https://trybibby.com/conference-deadlines/emnlp-2027).
 
 ---
 
