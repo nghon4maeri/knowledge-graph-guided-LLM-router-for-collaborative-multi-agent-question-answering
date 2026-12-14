@@ -63,7 +63,7 @@ Tỷ lệ "No answer" của gpt-oss: 2Wiki 1,1%, HotpotQA 3,0%, NewsQA 0,1%, Tri
 | Build llama.cpp lỗi `CUDA::cuda_driver` | Container Kaggle không có `libcuda.so` lúc build | Tạo symlink stub và truyền `-DCUDA_cuda_driver_LIBRARY` |
 | Mixtral AWQ ra rác | Mọi câu trả lời là "should should ..." nhưng vẫn qua sanity check "không rỗng"; mất 9,6 giờ GPU | Sanity check bắt buộc đáp án chứa "Paris"; notebook loại cache nếu hơn 50% câu trả lời giống nhau; chuyển sang GPTQ |
 
-Notebook: `notebooks/kaggle_step4_big.ipynb` (Mixtral, gpt-oss, tự chuyển engine khi lỗi).
+Notebook: `notebooks/04b_answer_generation_mixtral_gptoss.ipynb` (Mixtral, gpt-oss, tự chuyển engine khi lỗi).
 
 ---
 
@@ -178,9 +178,9 @@ Nguồn hạn nộp: [ICML 2027 Call for Papers](https://icml.cc/Conferences/202
 | Bước | File |
 | --- | --- |
 | 1–3: dữ liệu, graph | `docs/QUY_TRINH_CHUNG.md` mục 6; graph trên Kaggle (PR #9) |
-| 4: Qwen, Llama | `notebooks/kaggle_step4_vllm.ipynb` |
-| 4: Mixtral, gpt-oss | `notebooks/kaggle_step4_big.ipynb`, `scripts/precompute_cache_llamacpp.py` |
-| 5–6 và ablation | `notebooks/kaggle_step56_router.ipynb` → `scripts/run_router_experiments.py --configs main A2 A3 A4 --seeds 0 1 2` |
+| 4: Qwen, Llama | `notebooks/04a_answer_generation_qwen_llama.ipynb` |
+| 4: Mixtral, gpt-oss | `notebooks/04b_answer_generation_mixtral_gptoss.ipynb`, `scripts/precompute_cache_llamacpp.py` |
+| 5–6 và ablation | `notebooks/05_router_training_and_ablations.ipynb` → `scripts/run_router_experiments.py --configs main A2 A3 A4 --seeds 0 1 2` |
 | Cache câu trả lời | Kaggle dataset `namnguynnnn/agentrouter-answer-cache` |
 | Kết quả | `results/<dataset>/results.md` |
 

@@ -18,7 +18,7 @@ kaggle datasets status ixora78/agentrouter                                # wait
 `--dir-mode zip` is required or sub-folders are skipped. Kaggle extracts them under `/kaggle/input/agentrouter/`.
 
 ## 2. Push and run the notebook
-Source of truth: `notebooks/kaggle_runner.ipynb` (generated). Copy it into a kernel dir with `kernel-metadata.json`:
+Source of truth: `notebooks/kaggle_cli_pipeline_runner.ipynb` (generated). Copy it into a kernel dir with `kernel-metadata.json`:
 `id`, `code_file`, `kernel_type: notebook`, `is_private: "true"`, `enable_gpu: "false"`, `enable_internet: "true"`, `dataset_sources: ["ixora78/agentrouter"]`.
 ```
 kaggle kernels push -p <kernel_dir>          # pushing a new version starts a run

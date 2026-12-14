@@ -84,7 +84,7 @@ Những gì **không** chạy được trên T4 (sm75), để khỏi thử lại
 - gpt-oss MXFP4 trên vLLM: cần sm80. Bản W4A16 với 2 card: lỗi chia hết group size (1440 / 64).
 - Mixtral AWQ trên vLLM: chạy không báo lỗi nhưng mọi câu trả lời là "should should ...". Sanity check giờ bắt buộc đáp án phải chứa "Paris", và notebook loại cache nếu hơn 50% câu trả lời giống nhau.
 
-Notebook: `notebooks/kaggle_step4_big.ipynb` (Mixtral, gpt-oss; tự chuyển sang llama.cpp khi vLLM lỗi).
+Notebook: `notebooks/04b_answer_generation_mixtral_gptoss.ipynb` (Mixtral, gpt-oss; tự chuyển sang llama.cpp khi vLLM lỗi).
 
 ### Sinh câu trả lời của agent
 
@@ -138,7 +138,7 @@ Long đã có kinh nghiệm chạy Kaggle bằng CLI (skill `kaggle-run` trong P
 
 ## 5. Chạy thử trước (bắt buộc, khoảng 1 giờ GPU)
 
-Trước khi chạy thật, mỗi người chạy backbone của mình bằng notebook [`notebooks/kaggle_pilot_vllm.ipynb`](../notebooks/kaggle_pilot_vllm.ipynb) (20 câu val NewsQA × 6 role). Cách dùng:
+Trước khi chạy thật, mỗi người chạy backbone của mình bằng notebook [`notebooks/00_pilot_vllm_on_t4.ipynb`](../notebooks/00_pilot_vllm_on_t4.ipynb) (20 câu val NewsQA × 6 role). Cách dùng:
 
 1. Tạo notebook mới trên Kaggle từ file này (*File → Import Notebook*), hoặc push bằng `kaggle kernels push --accelerator NvidiaTeslaT4`.
 2. Accelerator **GPU T4 x2**, Internet **On**, thêm input `namnguynnnn/agentrouter-newsqa-graphs`.
@@ -197,7 +197,7 @@ python -u scripts/reembed_json_to_pt.py --json_dir $D/train_json --out_pt $D/tra
   --embed 1 --model_name bert-base-uncased --pooling mean --max_length 256 --verify_n 3
 ```
 
-**Bước 4. Sinh câu trả lời bằng vLLM, một backbone cho cả 4 dataset**, mỗi backbone ghi ra một file cache riêng. Trên Kaggle dùng [`notebooks/kaggle_step4_vllm.ipynb`](../notebooks/kaggle_step4_vllm.ipynb): gắn 4 Kaggle Dataset graph ở mục 7, sửa `BACKBONES`, *Save & Run All*; notebook tự tìm mọi dataset, ghi `cache/answers_<backbone>.jsonl` và `step4_report.md`, và chạy tiếp được khi gắn output của lần trước. Lệnh tương đương:
+**Bước 4. Sinh câu trả lời bằng vLLM, một backbone cho cả 4 dataset**, mỗi backbone ghi ra một file cache riêng. Trên Kaggle dùng [`notebooks/04a_answer_generation_qwen_llama.ipynb`](../notebooks/04a_answer_generation_qwen_llama.ipynb): gắn 4 Kaggle Dataset graph ở mục 7, sửa `BACKBONES`, *Save & Run All*; notebook tự tìm mọi dataset, ghi `cache/answers_<backbone>.jsonl` và `step4_report.md`, và chạy tiếp được khi gắn output của lần trước. Lệnh tương đương:
 
 ```bash
 BB=BACKBONE::qwen2p5_7b_turbo
@@ -307,7 +307,7 @@ Mọi con số đưa vào bảng chung là EM/F1 trên test (100 câu), tính b�
 
 **Bảng kết quả chung (F1 trên test, 100 câu, 24 agent, seed 0/1/2)**
 
-Chạy trên Kaggle bằng `notebooks/kaggle_step56_router.ipynb` (2026-12-14). Bảng đầy đủ kèm EM và K từng seed: `results/<dataset>/results.md`.
+Chạy trên Kaggle bằng `notebooks/05_router_training_and_ablations.ipynb` (2026-12-14). Bảng đầy đủ kèm EM và K từng seed: `results/<dataset>/results.md`.
 
 | Phương pháp | HotpotQA | 2Wiki | NewsQA | TriviaQA |
 | --- | --- | --- | --- | --- |
@@ -418,4 +418,4 @@ PR #1, #2, #3 đã merge vào `main` (2026-12-09). Mọi người `git pull orig
 - [x] Huy: đã sửa trong PR #1 trước khi merge — `max_tokens_oss` mặc định 4096 và in số output bị cắt, tự ép `max_workers=1` khi spaCy chạy GPU, temperature mặc định 0.2.
 - [ ] Long: PR #2 đã đưa `CLAUDE.md` và `.claude/skills/kaggle-run/` vào repo; xem lại nội dung cho phù hợp với cả nhóm.
 - [x] Người phụ trách TriviaQA: Denver.
-- [x] Notebook Kaggle chung: `notebooks/kaggle_pilot_vllm.ipynb` (chạy thử) và `notebooks/kaggle_step4_vllm.ipynb` (bước 4, chưa chạy thật).
+- [x] Notebook Kaggle chung: `notebooks/00_pilot_vllm_on_t4.ipynb` (chạy thử) và `notebooks/04a_answer_generation_qwen_llama.ipynb` (bước 4, chưa chạy thật).

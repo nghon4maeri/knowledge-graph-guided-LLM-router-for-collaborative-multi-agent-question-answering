@@ -43,14 +43,16 @@ agentrouter/, tests/ bản viết lại gọn của pipeline (CLI `python -m age
 
 ### `notebooks/`
 
+Tiền tố số ứng với bước trong `docs/QUY_TRINH_CHUNG.md` (00 = chạy thử); notebook không có số là công cụ phụ.
+
 | Notebook | Dùng cho |
 | --- | --- |
-| `kaggle_pilot_vllm.ipynb` | Chạy thử vLLM trên T4 trước bước 4 |
-| `kaggle_step4_vllm.ipynb` | Bước 4 cho Qwen, Llama |
-| `kaggle_step4_big.ipynb` | Bước 4 cho Mixtral (GPTQ) và gpt-oss (llama.cpp) |
-| `kaggle_step56_router.ipynb` | Bước 5–6 và ablation cho cả 4 dataset |
-| `kaggle_runner.ipynb` | Chạy bản `agentrouter/` trên Kaggle (xem `.claude/skills/kaggle-run/`) |
-| `colab_train_and_eval.ipynb`, `router_demo.ipynb` | Train/đánh giá trên Colab; demo router tương tác |
+| `00_pilot_vllm_on_t4.ipynb` | Chạy thử vLLM trên T4 trước bước 4 |
+| `04a_answer_generation_qwen_llama.ipynb` | Bước 4 cho Qwen, Llama |
+| `04b_answer_generation_mixtral_gptoss.ipynb` | Bước 4 cho Mixtral (GPTQ) và gpt-oss (llama.cpp) |
+| `05_router_training_and_ablations.ipynb` | Bước 5–6 và ablation cho cả 4 dataset |
+| `kaggle_cli_pipeline_runner.ipynb` | Chạy bản `agentrouter/` trên Kaggle (xem `.claude/skills/kaggle-run/`) |
+| `colab_router_training_and_eval.ipynb`, `demo_interactive_router.ipynb` | Train/đánh giá trên Colab; demo router tương tác |
 
 ## Cài đặt
 
