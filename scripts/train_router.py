@@ -132,7 +132,7 @@ def parse_args():
     parser.add_argument("--target_tau", type=float, default=0.25)
     parser.add_argument("--label_smooth", type=float, default=1e-3)
 
-    # ablations (docs/QUY_TRINH_CHUNG.md, section 9)
+    # ablations (README.md, Ablations)
     parser.add_argument("--loss", type=str, choices=["kl", "ce"], default="kl",
                         help="kl = soft target softmax(F1/tau) (paper); ce = one-hot target on the best agent(s) (A4)")
     parser.add_argument("--drop_edges", type=str, nargs="*", default=[],

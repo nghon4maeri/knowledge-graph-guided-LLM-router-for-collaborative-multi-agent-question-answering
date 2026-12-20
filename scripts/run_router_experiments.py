@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-Steps 5-6 of docs/QUY_TRINH_CHUNG.md for one dataset in one command, from the answer cache only.
+Steps 5-6 of the pipeline in README.md for one dataset in one command, from the answer cache only.
 
 For every config (main router + ablations A2-A4) and seed: train with scripts/train_router.py,
 then sweep K = 1..A on the best checkpoint, choose K on VAL and report TEST at that K and at K = A.

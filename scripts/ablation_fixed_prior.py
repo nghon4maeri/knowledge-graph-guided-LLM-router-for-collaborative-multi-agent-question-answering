@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-Ablation A1 (docs/QUY_TRINH_CHUNG.md, section 9): one fixed weight per agent for every question.
+Ablation A1 (see README.md, Ablations): one fixed weight per agent for every question.
 
 Weights = softmax(mean train F1 / tau), the same tau as the router's soft targets, so the only
 difference from AgentRouter is that the weights do not depend on the question. Evaluation follows
