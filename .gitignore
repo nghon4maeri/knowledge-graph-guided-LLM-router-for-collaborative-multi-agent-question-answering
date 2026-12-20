@@ -12,3 +12,7 @@ reference/
 .ipynb_checkpoints/
 *.egg-info/
 checkpoints/
+
+# Local assistant config
+CLAUDE.md
+.claude/
