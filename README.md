@@ -16,7 +16,7 @@ Tái lập paper *AgentRouter: A Knowledge-Graph-Guided LLM Router for Collabora
 | A1: prior cố định, không graph | 64.71 | 77.20 | 61.49 | 48.68 |
 | Oracle | 77.35 | 86.32 | 76.90 | 68.94 |
 
-Bảng đầy đủ (EM, K = 24, ablation A2–A4): [`results/`](results/).
+Bảng đầy đủ (EM, K = 24, ablation A2–A4): [`results/`](results/). Checkpoint của 48 router đã train: [`results/CHECKPOINTS.md`](results/CHECKPOINTS.md) (Kaggle `namnguynnnn/agentrouter-router-checkpoints`).
 
 ## Cấu trúc repo
 

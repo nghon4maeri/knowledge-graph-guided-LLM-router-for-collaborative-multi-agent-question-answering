@@ -183,5 +183,6 @@ Nguồn hạn nộp: [ICML 2027 Call for Papers](https://icml.cc/Conferences/202
 | 5–6 và ablation | `notebooks/05_router_training_and_ablations.ipynb` → `scripts/run_router_experiments.py --configs main A2 A3 A4 --seeds 0 1 2` |
 | Cache câu trả lời | Kaggle dataset `namnguynnnn/agentrouter-answer-cache` |
 | Kết quả | `results/<dataset>/results.md` |
+| Checkpoint router (48 file, ~1,6 GB) | Kaggle dataset `namnguynnnn/agentrouter-router-checkpoints`, hướng dẫn tải: `results/CHECKPOINTS.md` |
 
 Bước 5–6 trên Kaggle (4 dataset × 4 cấu hình × 3 seed) chạy xong trong một session (dưới 12 giờ); chỉ chạy cấu hình chính trên CPU thì khoảng 35 phút mỗi dataset.

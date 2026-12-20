@@ -11,3 +11,4 @@ cache/
 reference/
 .ipynb_checkpoints/
 *.egg-info/
+checkpoints/
