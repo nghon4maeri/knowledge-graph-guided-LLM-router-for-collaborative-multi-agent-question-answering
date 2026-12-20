@@ -110,7 +110,7 @@ def parse_args():
     # training hparams
     parser.add_argument("--lr", type=float, default=1e-4)
     parser.add_argument("--layers", type=int, default=2)
-    parser.add_argument("--hid_dim", type=int, default=128)
+    parser.add_argument("--hid_dim", type=int, default=256)  # paper B.3
     parser.add_argument("--cpu", action="store_true")
     parser.add_argument("--shuffle", action="store_true")
     parser.add_argument("--seed", type=int, default=None,
@@ -118,7 +118,7 @@ def parse_args():
     parser.add_argument("--device", type=str, choices=["auto", "cpu", "cuda", "mps"], default="cpu")
 
     # LLM
-    parser.add_argument("--use_llm", type=int, default=1)
+    parser.add_argument("--use_llm", type=int, default=0)  # answers come from the precomputed cache
     parser.add_argument("--llm_model", type=str, default="meta-llama/Llama-3.1-8B-Instruct")
     parser.add_argument("--llm_temp", type=float, default=0.9)
     parser.add_argument("--llm_max_tokens", type=int, default=3000)
@@ -146,7 +146,7 @@ def parse_args():
                         help="(reserved) Encourage high entropy among roles within the same backbone")
 
     # eval top-k
-    parser.add_argument("--topk_eval", type=int, default=3,
+    parser.add_argument("--topk_eval", type=int, default=24,
                         help="Use top-k agents (by prob) to aggregate answers during validation/test")
 
     parser.add_argument(
@@ -156,11 +156,11 @@ def parse_args():
                         default=None,
                         help="Select dataset to load type vocab from prompts/{dataset}.json; if None, use DEFAULT_TYPE_VOCAB.")
     # checkpoint
-    parser.add_argument("--resume", type=str, default="runs/2wiki/router.ckpt.pt",
+    parser.add_argument("--resume", type=str, default="",
                         help="Path to checkpoint to resume or evaluate")
 
     # eval control
-    parser.add_argument("--eval_allow_llm", type=int, default=1)
+    parser.add_argument("--eval_allow_llm", type=int, default=0)
     parser.add_argument("--eval_only", action="store_true",
                         help="Only load checkpoint and run evaluation (skip training)")
     parser.add_argument("--eval_split", type=str, choices=["val", "test", "both"], default="test",

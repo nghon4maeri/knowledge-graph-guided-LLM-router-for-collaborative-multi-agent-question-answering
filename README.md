@@ -1,53 +1,59 @@
-# AgentRouter — tái lập trên 4 bộ QA
+# Reproducing AgentRouter on four QA benchmarks
 
-Tái lập paper *AgentRouter: A Knowledge-Graph-Guided LLM Router for Collaborative Multi-Agent Question Answering* (Zhang et al., ACL 2026, pages 788–809) trên **HotpotQA, 2WikiMultihopQA, NewsQA và TriviaQA**, với đủ 4 backbone của paper, chạy hoàn toàn trên GPU Kaggle 2× T4.
+[![tests](https://github.com/nghon4maeri/knowledge-graph-guided-LLM-router-for-collaborative-multi-agent-question-answering/actions/workflows/tests.yml/badge.svg)](https://github.com/nghon4maeri/knowledge-graph-guided-LLM-router-for-collaborative-multi-agent-question-answering/actions/workflows/tests.yml)
 
-**Mục lục**: [Phương pháp](#phương-pháp) · [Kết quả](#kết-quả) · [Cài đặt](#cài-đặt) · [Dữ liệu](#dữ-liệu) · [Chạy pipeline](#chạy-pipeline) · [Backbone trên T4](#backbone-trên-t4) · [Tải cache và checkpoint](#tải-cache-và-checkpoint) · [Khác biệt so với paper](#khác-biệt-so-với-paper-và-hạn-chế) · [Cấu trúc repo](#cấu-trúc-repo)
+*[Tiếng Việt](README.vi.md)*
+
+An independent reproduction of **AgentRouter: A Knowledge-Graph-Guided LLM Router for Collaborative Multi-Agent Question Answering** (Zhang et al., ACL 2026; [paper](https://aclanthology.org/2026.acl-long.33/), [original code](https://anonymous.4open.science/r/AgentRouter)) on **HotpotQA, 2WikiMultihopQA, NewsQA and TriviaQA**, with all four backbones of the paper, run entirely on free Kaggle 2× T4 GPUs.
+
+We release the code, the 48,000 cached agent answers and 48 trained router checkpoints, so every table below can be recomputed without a GPU.
+
+**Contents**: [Method](#method) · [Results](#results) · [Setup](#setup) · [Data](#data) · [Running the pipeline](#running-the-pipeline) · [Backbones on T4](#backbones-on-t4) · [Released artifacts](#released-artifacts) · [Reproducibility notes](#reproducibility-notes) · [Differences from the paper](#differences-from-the-paper) · [Repository layout](#repository-layout) · [Citation](#citation) · [License](#license)
 
 ---
 
-## Phương pháp
+## Method
 
-**Agent.** 24 agent = 4 backbone (Qwen2.5-7B, Llama-3-8B, Mixtral-8x7B, gpt-oss-20b) × 6 chiến lược (`raw`, `cot`, `sc` self-consistency, `mad` multi-agent debate, `react_reflect`, `summary`), định nghĩa trong `prompts/roles.json`.
+**Agents.** 24 agents = 4 backbones (Qwen2.5-7B, Llama-3-8B, Mixtral-8x7B, gpt-oss-20b) × 6 strategies (`raw`, `cot`, `sc` self-consistency, `mad` multi-agent debate, `react_reflect`, `summary`), defined in `prompts/roles.json`.
 
-**Knowledge graph cho mỗi câu hỏi.**
+**One knowledge graph per question.**
 
-| Node | Nội dung | Feature |
+| Node | Content | Feature |
 | --- | --- | --- |
-| `question` | 1 node | Embedding BERT của câu hỏi |
-| `entity` | Thực thể có tên trong context (spaCy NER: PERSON, ORG, GPE, DATE…) và node quan hệ `REL` (động từ / quan hệ cú pháp nối 2 entity) | Embedding BERT của tên |
-| `agent` | 24 agent | Embedding BERT của tên agent |
+| `question` | 1 node | BERT embedding of the question |
+| `entity` | Named entities in the context (spaCy NER: PERSON, ORG, GPE, DATE, …) and relation nodes `REL` (verb or dependency label linking two entities) | BERT embedding of the surface form |
+| `agent` | 24 agents | BERT embedding of the agent name |
 
-| Cạnh | Ý nghĩa |
+| Edge | Meaning |
 | --- | --- |
-| `q_ref` (question ↔ entity) | Câu hỏi nhắc tới entity |
-| `inc:src`, `inc:tgt` (entity → REL → entity) | Hai entity có quan hệ trong cùng một câu |
-| `manages`, `managed_by` (agent ↔ entity) | Entity mà agent chú ý tới |
-| `q2agent` (question ↔ agent) | Cạnh mục tiêu: router chấm điểm cạnh này |
+| `q_ref` (question ↔ entity) | The question mentions the entity |
+| `inc:src`, `inc:tgt` (entity → REL → entity) | Two entities are related within a sentence |
+| `manages`, `managed_by` (agent ↔ entity) | Entities an agent attends to |
+| `q2agent` (question ↔ agent) | Target edge scored by the router |
 
-**RouterGNN.** GNN dị thể (HGT, 2 lớp, `hid_dim` 256) truyền thông tin trên graph, rồi `score(q, a) = MLP(h_q ‖ h_a)` và softmax trên 24 agent. Nhãn là phân phối mềm `softmax(F1 của từng agent / 0.25)`, loss KL. Khi suy luận: lấy K agent điểm cao nhất và bỏ phiếu có trọng số.
+**RouterGNN.** A heterogeneous GNN (HGT, 2 layers, hidden size 256) propagates information over the graph, scores `s(q, a) = MLP(h_q ‖ h_a)` and takes a softmax over the 24 agents. Targets are soft labels `softmax(F1 of each agent / 0.25)` with a KL loss. At inference the top-K agents vote with the router's weights.
 
 ---
 
-## Kết quả
+## Results
 
-Test 100 câu, 24 agent, trung bình ± độ lệch chuẩn qua 3 seed train (0, 1, 2). K chọn trên val. Bảng đầy đủ kèm EM và K từng seed: `results/<dataset>/results.md`.
+Test set of 100 questions, 24 agents, mean ± sample standard deviation over 3 router seeds (0, 1, 2); K selected on validation. Per-dataset tables with EM and per-seed K: `results/<dataset>/results.md`. All cross-dataset tables are generated by `python scripts/make_tables.py` from the JSON files in `results/`.
 
-### Kết quả chính (F1)
+### Main results (F1)
 
-| Phương pháp | HotpotQA | 2Wiki | NewsQA | TriviaQA |
+| Method | HotpotQA | 2Wiki | NewsQA | TriviaQA |
 | --- | --- | --- | --- | --- |
-| Average (24 agent) | 54.41 | 55.88 | 58.46 | 46.07 |
+| Average (24 agents) | 54.41 | 55.88 | 58.46 | 46.07 |
 | Majority vote | 59.87 | 57.62 | 61.32 | 50.27 |
 | Best LLM | 63.37 | 74.22 | 61.30 | 47.72 |
-| Best agent (chọn trên val) | 64.39 | 75.74 | 61.28 | 47.24 |
-| **AgentRouter, K chọn trên val** | 64.12 ± 0.65 | 75.08 ± 0.00 | 61.71 ± 0.49 | **51.37 ± 0.61** |
+| Best agent (selected on val) | 64.39 | 75.74 | 61.28 | 47.24 |
+| **AgentRouter, K chosen on val** | 64.12 ± 0.65 | 75.08 ± 0.00 | 61.71 ± 0.49 | **51.37 ± 0.61** |
 | **AgentRouter, K = 24** | 64.89 ± 0.58 | 77.20 ± 0.00 | 61.70 ± 0.36 | 51.06 ± 1.46 |
 | Oracle | 77.35 | 86.32 | 76.90 | 68.94 |
 
-EM của AgentRouter (K chọn trên val): HotpotQA 51.33, 2Wiki 65.00, NewsQA 41.33, TriviaQA 39.33.
+AgentRouter EM (K chosen on val): HotpotQA 51.33, 2Wiki 65.00, NewsQA 41.33, TriviaQA 39.33.
 
-### So với paper (F1, paper → tái lập)
+### Comparison with the paper (F1, paper → ours)
 
 | | 2Wiki | HotpotQA | NewsQA* | TriviaQA |
 | --- | --- | --- | --- | --- |
@@ -56,103 +62,109 @@ EM của AgentRouter (K chọn trên val): HotpotQA 51.33, 2Wiki 65.00, NewsQA 4
 | AgentRouter, K = 24 | 74.86 → 77.20 | 70.54 → 64.89 | 65.61 → 61.70 | 63.36 → 51.06 |
 | Oracle | 92.95 → 86.32 | 90.70 → 77.35 | 81.37 → 76.90 | 71.78 → 68.94 |
 
-\*NewsQA dùng tập test khác paper (xem [Dữ liệu](#dữ-liệu)).
+\*Our NewsQA test set differs from the paper's (see [Data](#data)).
 
-### Ablation (F1, K chọn trên val)
+### Ablations (F1, K chosen on val)
 
-| Cấu hình | HotpotQA | 2Wiki | NewsQA | TriviaQA |
+| Configuration | HotpotQA | 2Wiki | NewsQA | TriviaQA |
 | --- | --- | --- | --- | --- |
 | AgentRouter | 64.12 ± 0.65 | 75.08 ± 0.00 | 61.71 ± 0.49 | **51.37 ± 0.61** |
-| A1: trọng số cố định `softmax(F1 trung bình trên train / τ)`, không train, không graph | **64.71** | **77.20** | 61.49 | 48.68 |
-| A2: không message passing (`--layers 0`) | 64.09 ± 2.11 | 75.90 ± 1.13 | **62.35 ± 0.33** | 48.87 ± 2.25 |
-| A3: bỏ cạnh agent ↔ entity (`--drop_edges manages managed_by`) | 64.19 ± 0.28 | 76.12 ± 1.80 | 62.13 ± 0.48 | 50.57 ± 0.38 |
-| A4: nhãn one-hot, loss CE (`--loss ce`) | 64.07 ± 0.36 | 75.08 ± 0.00 | 61.41 ± 0.18 | 50.71 ± 1.98 |
+| A1: fixed weights `softmax(mean train F1 / τ)`, no training, no graph | **64.71** | **77.20** | 61.49 | 48.68 |
+| A2: no message passing (`--layers 0`) | 64.09 ± 2.11 | 75.90 ± 1.13 | **62.35 ± 0.33** | 48.87 ± 2.25 |
+| A3: no agent ↔ entity edges (`--drop_edges manages managed_by`) | 64.19 ± 0.28 | 76.12 ± 1.80 | 62.13 ± 0.48 | 50.57 ± 0.38 |
+| A4: one-hot targets, CE loss (`--loss ce`) | 64.07 ± 0.36 | 75.08 ± 0.00 | 61.41 ± 0.18 | 50.71 ± 1.98 |
 
-### Bộ agent (tập test)
+### Agent pool (test set)
 
-| Dataset | F1 trung bình Qwen / Llama / Mixtral / gpt-oss | Câu 6 chiến lược cùng backbone trả lời giống nhau | Câu chỉ 1 backbone đúng | Câu không agent nào đúng |
+| Dataset | Mean F1 Qwen / Llama / Mixtral / gpt-oss | Questions where the 6 strategies of a backbone agree | Questions only one backbone answers | Questions no agent answers |
 | --- | --- | --- | --- | --- |
 | HotpotQA | 51.7 / 53.5 / 49.0 / **63.4** | 68% | 11 | 23 |
 | 2Wiki | 47.3 / 52.3 / 49.7 / **74.2** | 72% | 17 | 14 |
 | NewsQA | **61.3** / 59.7 / 53.5 / 59.3 | 70% | 10 | 22 |
 | TriviaQA | 42.0 / 47.7 / 45.4 / **49.2** | 62% | 11 | 30 |
 
-### Nhận xét
+### Findings
 
-1. **Router hơn majority vote** ở HotpotQA (+4.3), 2Wiki (+17.5) và TriviaQA (+1.1), nhưng **chỉ ngang best agent**, trừ TriviaQA (+4.1), nơi không backbone nào trội hẳn. Ngay trong paper, router K = 24 ở 2Wiki cũng thấp hơn best agent (74.86 so với 74.89).
-2. **Ablation không cho thấy graph giúp router**: A2–A4 chênh dưới 2 điểm so với AgentRouter, A1 bằng hoặc hơn ở HotpotQA và 2Wiki. Chỉ TriviaQA có dấu hiệu graph có ích (+2.5 so với A1/A2).
-3. **Router overfit**: 26/48 checkpoint tốt nhất nằm ở epoch 1. Ở 2Wiki (seed 0, K = 24), train F1 tăng 73.8 → 86.0 qua 20 epoch trong khi val giảm 69.4 → 59.6 và test 77.2 → 63.9; HotpotQA và NewsQA có val F1 gần như không đổi. Kết quả báo cáo vì vậy gần với một router chưa train (≈ A1).
-4. **Độ đa dạng đến từ backbone, không từ chiến lược**: 62–72% câu, 6 chiến lược của cùng backbone cho cùng một đáp án. gpt-oss áp đảo ở bộ multi-hop, kéo majority vote xuống dưới best agent.
-5. **Độ tin cậy thống kê**: với 100 câu test, khoảng tin cậy 95% (bootstrap) của F1 một phương pháp rộng khoảng ±9 điểm, và chênh lệch giữa hai phương pháp dưới ~4–5 điểm không phân biệt được với nhiễu. Độ lệch chuẩn trong bảng chỉ phản ánh seed train. Paper dùng cùng kích thước test.
-6. **Trong cài đặt hiện tại, graph mang ít thông tin riêng cho từng agent**: với `--use_llm 0`, mọi agent được nối tới cùng các entity xuất hiện nhiều nhất (chỉ khác số lượng `top_k`); feature agent là embedding của tên agent; node quan hệ dùng chung theo tên quan hệ cho cả context. Đây là các hướng cần sửa trước khi kết luận về giá trị của graph.
+1. **The router beats majority vote** on HotpotQA (+4.3), 2Wiki (+17.5) and TriviaQA (+1.1) but **only matches the best single agent**, except on TriviaQA (+4.1), where no backbone dominates. In the paper too, the K = 24 router on 2Wiki is below the best agent (74.86 vs 74.89).
+2. **The ablations show no benefit from the graph**: A2–A4 stay within 2 points of AgentRouter, and A1 matches or beats it on HotpotQA and 2Wiki. Only TriviaQA hints at a gain (+2.5 over A1 and A2).
+3. **The router overfits**: 26 of 48 best-validation checkpoints are from epoch 1. On 2Wiki (seed 0, K = 24) train F1 rises from 73.8 to 86.0 over 20 epochs while validation falls from 69.4 to 59.6 and test from 77.2 to 63.9; on HotpotQA and NewsQA validation F1 barely moves. The reported numbers are therefore close to an untrained router (≈ A1).
+4. **Diversity comes from backbones, not strategies**: on 62–72% of questions the six strategies of one backbone give the same answer. gpt-oss dominates the multi-hop sets and pulls majority vote below the best agent.
+5. **Statistical resolution**: with 100 test questions, the 95% bootstrap CI of one method's F1 is about ±9 points (e.g. HotpotQA router 63.7, CI [54.7, 72.5]), and differences below roughly 4–5 points are not distinguishable from noise. The ± values above reflect router seeds only. The paper uses the same test size.
+6. **As implemented, the graph carries little agent-specific information**: with `--use_llm 0` every agent is linked to the same most-frequent entities (only `top_k` differs), agent features embed the agent name rather than its prompt, and relation nodes are shared by relation label across the whole context. These should be addressed before drawing conclusions about the value of the graph.
 
 ---
 
-## Cài đặt
+## Setup
+
+Tested with Python 3.12. Install PyTorch for your platform first ([pytorch.org](https://pytorch.org)), then:
 
 ```bash
-conda create -n agentrouter python=3.11 -y && conda activate agentrouter
-pip install -r requirements.txt
+pip install -r requirements.txt          # graph building, router training, evaluation, tests
 python -m spacy download en_core_web_trf
+pip install -r requirements-gpu.txt      # only for step 4 (vLLM) and Kaggle downloads
 ```
 
-Bước 4 (sinh câu trả lời) cần GPU và vLLM hoặc llama.cpp; các bước còn lại chạy được trên CPU. Bước 2 với NewsQA/TriviaQA cần `OPENAI_API_KEY` (tùy chọn).
+Check the install (CPU, no data needed):
+
+```bash
+pytest -q tests && python scripts/smoke_router.py
+```
+
+Step 2 on NewsQA/TriviaQA optionally calls the OpenAI API (`OPENAI_API_KEY`); everything else runs offline once the data is downloaded.
 
 ---
 
-## Dữ liệu
+## Data
 
-| Dataset | Nguồn Hugging Face |
+| Dataset | Hugging Face source |
 | --- | --- |
-| HotpotQA | `hotpotqa/hotpot_qa`, cấu hình `distractor` |
+| HotpotQA | `hotpotqa/hotpot_qa`, config `distractor` |
 | 2WikiMultihopQA | `framolfese/2WikiMultihopQA` |
 | NewsQA | `elsayed2002/newsqa-dataset` |
-| TriviaQA | `mandarjoshi/trivia_qa`, cấu hình `rc` (chỉ tải parquet đầu tiên mỗi split) |
+| TriviaQA | `mandarjoshi/trivia_qa`, config `rc` (first parquet shard of each split) |
 
-| Phần | Split gốc | Dòng | Số câu |
+| Split | Source split | Rows | Questions |
 | --- | --- | --- | --- |
 | train | `train` | 0–300 | 300 (paper: 500) |
 | val | `validation` | 0–100 | 100 |
-| test | `validation` | 100–200 | 100 (giống paper) |
+| test | `validation` | 100–200 | 100 (same as the paper) |
 
-NewsQA có nhiều câu không có đáp án, nên lấy N câu có đáp án đầu tiên: train dòng 0–394, val 0–147, test 149–283 (300 / 100 / 100 câu). Context đưa cho agent bị cắt 3.500 ký tự như code gốc.
-
-Graph đã dựng sẵn (bước 1–3) có trên Kaggle: `namnguynnnn/agentrouter-{hotpotqa,2wiki,newsqa,triviaqa}-graphs`.
+NewsQA has many unanswerable questions, so we take the first N answerable ones: train rows 0–394, val 0–147, test 149–283 (300 / 100 / 100 questions). Contexts given to agents are truncated to 3,500 characters, as in the original code.
 
 ---
 
-## Chạy pipeline
+## Running the pipeline
 
 ```bash
 DS=hotpotqa            # hotpotqa | 2wiki | newsqa | triviaqa
 D=data/$DS
 ```
 
-**Bước 1. Dựng graph JSON** (lặp cho train / val / test theo bảng split):
+**Step 1. Build JSON graphs** (repeat for train / val / test with the rows above):
 
 ```bash
 python -u scripts/build_graph_all.py --task $DS --split train --start 0 --end 300 \
   --out_json $D/train_json_raw --out_pyg "" --embed 0 --use_llm 0 --device cuda --max_workers 1
 ```
 
-**Bước 2. Gắn question type** (tùy chọn; không có type thì model tự suy từ câu hỏi):
+**Step 2. Add question types** (optional; without them the model infers a type from the question):
 
 ```bash
 # HotpotQA / 2Wiki (val/test: --split validation --id_offset 500)
 python -u scripts/enrich_question_type.py --dataset $DS --split train \
   --in_dir $D/train_json_raw --out_dir $D/train_json --index_base 1 --id_offset 0
-# NewsQA / TriviaQA (cần OPENAI_API_KEY)
+# NewsQA / TriviaQA (needs OPENAI_API_KEY)
 python -u scripts/enrich_question_type_llm.py --in_dir $D/train_json_raw --out_dir $D/train_json
 ```
 
-**Bước 3. Embed thành `.pt`:**
+**Step 3. Embed into `.pt`:**
 
 ```bash
 python -u scripts/reembed_json_to_pt.py --json_dir $D/train_json --out_pt $D/train_pyg.pt \
   --embed 1 --model_name bert-base-uncased --pooling mean --max_length 256 --verify_n 3
 ```
 
-**Bước 4. Sinh câu trả lời của 24 agent** (một backbone cho cả 4 dataset, mỗi backbone một file cache):
+**Step 4. Answers of the 24 agents** (one backbone over all four datasets, one cache file per backbone):
 
 ```bash
 BB=BACKBONE::qwen2p5_7b_turbo
@@ -163,115 +175,161 @@ python -u scripts/precompute_cache_vllm.py \
   --only_backbones $BB --tensor_parallel_size 2 --temperature 0.2 --max_tokens 128 --max_tokens_oss 4096
 ```
 
-gpt-oss-20b trên T4 chạy qua llama.cpp: khởi động `llama-server --jinja -ngl 99 --parallel 16 -c 98304 -m gpt-oss-20b-MXFP4.gguf`, rồi `python scripts/precompute_cache_llamacpp.py ... --backbone BACKBONE::gpt_oss_20b` (cùng prompt, cách làm sạch đáp án và định dạng cache).
+gpt-oss-20b on T4 runs through llama.cpp: start `llama-server --jinja -ngl 99 --parallel 16 -c 98304 -m gpt-oss-20b-MXFP4.gguf`, then `python scripts/precompute_cache_llamacpp.py ... --backbone BACKBONE::gpt_oss_20b` (same prompts, answer cleaning and cache format). Skip this step by downloading the released cache.
 
-**Bước 5–6. Train router, baseline, ablation A1–A4, 3 seed, quét K = 1–24** bằng một lệnh:
+**Steps 5–6. Router, baselines, ablations A1–A4, 3 seeds, K = 1–24** in one command:
 
 ```bash
 python scripts/run_router_experiments.py --dataset $DS --data_dir $D \
   --cache "cache/answers_*.jsonl" --out_root runs/$DS --configs main A2 A3 A4 --seeds 0 1 2 --device cuda
 ```
 
-Kết quả: `runs/$DS/results.md` và `results.json`. Train một router riêng lẻ: `scripts/train_router.py` (xem `--help`; `--out_dir` phải chứa `agent_answers_cache.jsonl` là các file `cache/answers_*.jsonl` nối lại).
+This writes `runs/$DS/results.md`, `results.json`, `baselines.json` and `ablation_a1.json` (the files in `results/`). A single router can be trained with `scripts/train_router.py --config configs/router_main.yaml ...`; its `--out_dir` must contain `agent_answers_cache.jsonl` (the concatenated `cache/answers_*.jsonl`).
 
-**Notebook Kaggle** (tiền tố số = bước):
-
-| Notebook | Dùng cho |
-| --- | --- |
-| `notebooks/00_pilot_vllm_on_t4.ipynb` | Chạy thử vLLM trên T4 trước bước 4 |
-| `notebooks/04a_answer_generation_qwen_llama.ipynb` | Bước 4: Qwen, Llama (vLLM) |
-| `notebooks/04b_answer_generation_mixtral_gptoss.ipynb` | Bước 4: Mixtral (GPTQ, vLLM) và gpt-oss (llama.cpp), tự chuyển engine khi lỗi |
-| `notebooks/05_router_training_and_ablations.ipynb` | Bước 5–6 và ablation cho cả 4 dataset |
-| `notebooks/kaggle_cli_pipeline_runner.ipynb` | Chạy bản `agentrouter/` trên Kaggle |
-| `notebooks/colab_router_training_and_eval.ipynb`, `notebooks/demo_interactive_router.ipynb` | Train/đánh giá trên Colab; demo router |
-
-Gắn các dataset graph và cache ở trên làm input, chọn GPU T4 ×2, bật Internet, *Save & Run All*.
-
----
-
-## Backbone trên T4
-
-| Backbone | Model | Engine | Thời gian (4 dataset, 12.000 câu) | Output bị cắt |
-| --- | --- | --- | --- | --- |
-| Qwen2.5-7B | `Qwen/Qwen2.5-7B-Instruct` | vLLM, fp16, 2 card | 115 phút | 0% |
-| Llama-3-8B | `NousResearch/Meta-Llama-3-8B-Instruct` | vLLM, fp16, 2 card | 121 phút | 0% |
-| Mixtral-8x7B | `TheBloke/Mixtral-8x7B-Instruct-v0.1-GPTQ` | vLLM, GPTQ 4-bit, `max_model_len` 4096 | 216 phút | 1.7% |
-| gpt-oss-20b | `ggml-org/gpt-oss-20b-GGUF` (MXFP4) | llama.cpp, `max_tokens` 4096 | 579 phút | 2.35% |
-
-Không chạy được trên T4 (sm75):
-- gpt-oss MXFP4 trên vLLM (cần sm80); bản W4A16 với 2 card lỗi chia hết group size.
-- Mixtral AWQ trên vLLM: không báo lỗi nhưng sinh rác ("should should …"). Script kiểm tra câu mẫu phải trả lời "Paris", và notebook loại cache nếu hơn 50% câu trả lời giống nhau.
-- Build llama.cpp cần `-DCMAKE_CUDA_ARCHITECTURES=75` và một symlink stub `libcuda.so` (xem notebook 04b).
-
----
-
-## Tải cache và checkpoint
-
-| Tài nguyên | Kaggle dataset (công khai) |
-| --- | --- |
-| Câu trả lời của 24 agent, 48.000 cặp (`answers_<backbone>.jsonl`) | [`namnguynnnn/agentrouter-answer-cache`](https://www.kaggle.com/datasets/namnguynnnn/agentrouter-answer-cache) |
-| 48 checkpoint RouterGNN (4 dataset × `main`/`A2`/`A3`/`A4` × 3 seed, ~1.6 GB) | [`namnguynnnn/agentrouter-router-checkpoints`](https://www.kaggle.com/datasets/namnguynnnn/agentrouter-router-checkpoints) |
-| Graph bước 1–3 | `namnguynnnn/agentrouter-<dataset>-graphs` |
+**Analysis tools.**
 
 ```bash
-pip install kaggle   # cần API token trong ~/.kaggle/kaggle.json
+python scripts/make_tables.py                                   # README tables from results/*.json
+python scripts/bootstrap_ci.py --a runs/x/*_test.jsonl          # 95% CI of one method
+python scripts/bootstrap_ci.py --a runA/*_test.jsonl --b runB/*_test.jsonl   # paired CI of A - B
+```
+
+**Kaggle notebooks** (numeric prefix = step):
+
+| Notebook | Purpose |
+| --- | --- |
+| `notebooks/00_pilot_vllm_on_t4.ipynb` | vLLM pilot on T4 before step 4 |
+| `notebooks/04a_answer_generation_qwen_llama.ipynb` | Step 4: Qwen, Llama (vLLM) |
+| `notebooks/04b_answer_generation_mixtral_gptoss.ipynb` | Step 4: Mixtral (GPTQ, vLLM) and gpt-oss (llama.cpp), with automatic engine fallback |
+| `notebooks/05_router_training_and_ablations.ipynb` | Steps 5–6 and ablations on all four datasets |
+| `notebooks/kaggle_cli_pipeline_runner.ipynb` | Runs the auxiliary `agentrouter/` package on Kaggle |
+| `notebooks/colab_router_training_and_eval.ipynb`, `notebooks/demo_interactive_router.ipynb` | Colab training/evaluation; interactive router demo |
+
+Attach the graph and cache datasets below as inputs, select GPU T4 ×2, enable Internet, then *Save & Run All*.
+
+---
+
+## Backbones on T4
+
+| Backbone | Model | Engine | Time (4 datasets, 12,000 prompts) | Truncated outputs |
+| --- | --- | --- | --- | --- |
+| Qwen2.5-7B | `Qwen/Qwen2.5-7B-Instruct` | vLLM, fp16, 2 GPUs | 115 min | 0% |
+| Llama-3-8B | `NousResearch/Meta-Llama-3-8B-Instruct` | vLLM, fp16, 2 GPUs | 121 min | 0% |
+| Mixtral-8x7B | `TheBloke/Mixtral-8x7B-Instruct-v0.1-GPTQ` | vLLM, GPTQ 4-bit, `max_model_len` 4096 | 216 min | 1.7% |
+| gpt-oss-20b | `ggml-org/gpt-oss-20b-GGUF` (MXFP4) | llama.cpp, `max_tokens` 4096 | 579 min | 2.35% |
+
+What does not work on T4 (sm75):
+- gpt-oss MXFP4 in vLLM (needs sm80); the W4A16 checkpoint with 2 GPUs fails a group-size divisibility check.
+- Mixtral AWQ in vLLM runs without errors but generates garbage ("should should …"). The scripts now require the sanity question to be answered "Paris", and the notebook discards a cache in which more than 50% of answers are identical.
+- Building llama.cpp needs `-DCMAKE_CUDA_ARCHITECTURES=75` and a `libcuda.so` stub symlink (see notebook 04b).
+
+---
+
+## Released artifacts
+
+| Artifact | Public Kaggle dataset |
+| --- | --- |
+| Answers of the 24 agents, 48,000 pairs (`answers_<backbone>.jsonl`) | [`namnguynnnn/agentrouter-answer-cache`](https://www.kaggle.com/datasets/namnguynnnn/agentrouter-answer-cache) |
+| 48 RouterGNN checkpoints (4 datasets × `main`/`A2`/`A3`/`A4` × 3 seeds, ~1.6 GB) | [`namnguynnnn/agentrouter-router-checkpoints`](https://www.kaggle.com/datasets/namnguynnnn/agentrouter-router-checkpoints) |
+| Graphs from steps 1–3 | `namnguynnnn/agentrouter-{hotpotqa,2wiki,newsqa,triviaqa}-graphs` |
+
+```bash
+pip install kaggle   # API token in ~/.kaggle/kaggle.json
 kaggle datasets download namnguynnnn/agentrouter-answer-cache -p cache --unzip
 kaggle datasets download namnguynnnn/agentrouter-router-checkpoints -p checkpoints --unzip
 kaggle datasets download namnguynnnn/agentrouter-router-checkpoints -f hotpotqa__main_s0.ckpt.pt -p checkpoints
 ```
 
-Checkpoint đặt tên `<dataset>__<cấu hình>_s<seed>.ckpt.pt`, là checkpoint có val F1 cao nhất, gồm `model`, `opt`, `args`, `epoch`, `metadata`, `metrics`; `manifest.json` liệt kê epoch tốt nhất, val F1 và test F1 (K = 24) của từng file.
+Checkpoints are named `<dataset>__<config>_s<seed>.ckpt.pt`; each is the best-validation-F1 checkpoint and holds `model`, `opt`, `args`, `epoch`, `metadata` and `metrics`. `manifest.json` lists the best epoch, validation F1 and test F1 (K = 24) of every file.
 
-Đánh giá lại một checkpoint:
+Re-evaluate a checkpoint:
 
 ```bash
 mkdir -p runs/hotpotqa_eval && cat cache/answers_*.jsonl > runs/hotpotqa_eval/agent_answers_cache.jsonl
 python scripts/train_router.py --eval_only --resume checkpoints/hotpotqa__main_s0.ckpt.pt \
   --pt_path $D/train_pyg.pt --json_dir $D/train_json --val_pt_path $D/val_pyg.pt --val_json_dir $D/val_json \
-  --test_pt_path $D/test_pyg.pt --test_json_dir $D/test_json \
-  --out_dir runs/hotpotqa_eval --dataset hotpotqa --use_llm 0 --eval_allow_llm 0 --topk_eval 24
+  --test_pt_path $D/test_pyg.pt --test_json_dir $D/test_json --out_dir runs/hotpotqa_eval --dataset hotpotqa
 ```
 
-Checkpoint ablation cần truyền lại đúng tham số lúc train (`--layers 0`, `--drop_edges manages managed_by`, `--loss ce`); xem `args` trong checkpoint.
+Ablation checkpoints need the training flags again (`--layers 0`, `--drop_edges manages managed_by`, `--loss ce`); see `args` inside the checkpoint.
 
 ---
 
-## Khác biệt so với paper và hạn chế
+## Reproducibility notes
 
-| Mục | Paper | Tái lập |
+- **Code versions.** Steps 5–6 (all numbers in `results/`) ran at commit `ae19b94` in `notebooks/05_router_training_and_ablations.ipynb`. Step-4 caches were produced with the scripts as of commit `f3a7a02`.
+- **Environment.** Kaggle notebooks used the Kaggle GPU image of December 2026 and installed the latest `vllm` at run time; exact library versions were not recorded. `requirements.txt` pins the environment where the tests and the smoke test pass.
+- **Randomness.** `--seed` seeds `random`, NumPy and PyTorch before the model is built. GPU message passing (scatter operations) is not bit-deterministic, so reruns on GPU can differ slightly. Agent answers were sampled at temperature 0.2, so regenerating step 4 will not give identical answers; use the released cache to reproduce the tables exactly.
+- **Defaults.** `scripts/train_router.py` defaults match the reported configuration (`hid_dim` 256, `topk_eval` 24, no LLM calls, no implicit resume); `configs/router_main.yaml` lists the full setting.
+
+---
+
+## Differences from the paper
+
+| Item | Paper | This reproduction |
 | --- | --- | --- |
-| Train | 500 câu | 300 câu |
-| Test NewsQA | `validation[100:200]` | 100 câu có đáp án đầu tiên sau val |
-| Gọi backbone | API Together | Local trên Kaggle 2× T4 (vLLM, llama.cpp) |
-| Qwen / Llama | Bản Turbo / Lite | Bản Instruct, fp16 |
-| Mixtral / gpt-oss | Bản đầy đủ | GPTQ 4-bit / GGUF MXFP4 |
-| Cạnh agent ↔ entity | LLM chọn entity | Heuristic (`--use_llm 0`) |
-| Question type NewsQA, TriviaQA | Quét từ khóa | Không gắn; model suy từ câu hỏi |
-| Chọn K | Không nêu rõ | Chọn trên val |
+| Training questions | 500 | 300 |
+| NewsQA test set | `validation[100:200]` | First 100 answerable questions after validation |
+| Backbone access | Together API | Local on Kaggle 2× T4 (vLLM, llama.cpp) |
+| Qwen / Llama | Turbo / Lite | Instruct, fp16 |
+| Mixtral / gpt-oss | Full precision | GPTQ 4-bit / GGUF MXFP4 |
+| Agent ↔ entity edges | Chosen by an LLM | Heuristic (`--use_llm 0`) |
+| Question types for NewsQA, TriviaQA | Keyword rules | Not added; inferred by the model |
+| Choice of K | Not specified | Selected on validation |
 
-Ngoài ra: `max_tokens` 128 và context 3.500 ký tự làm giảm trần của cả bộ agent (TriviaQA chỉ còn 43–57% câu giữ được đáp án trong context đã cắt); val/test 100 câu khiến việc chọn checkpoint và K nhiễu.
+In addition, `max_tokens` 128 and the 3,500-character context cap lower the ceiling of the whole agent pool (on TriviaQA only 43–57% of questions keep the gold answer in the truncated context), and 100-question validation/test sets make checkpoint and K selection noisy.
 
 ---
 
-## Cấu trúc repo
+## Repository layout
 
 ```
-agentrouter_train/   (gốc) RouterGNN, gọi LLM, chuẩn hóa đáp án, EM/F1
-graph_build/         (gốc) tải dữ liệu, NER, dựng graph, embedding
-prompts/             (gốc) 24 agent (roles.json) và question type theo dataset
-scripts/             các bước pipeline (chạy từ thư mục gốc của repo)
-notebooks/           notebook Kaggle/Colab theo bước
-results/<dataset>/   bảng kết quả đầy đủ
-docs/ORIGINAL_README.md  README gốc của tác giả
-agentrouter/, tests/ bản viết lại gọn của pipeline (`python -m agentrouter`) và test
+agentrouter_train/      (original) RouterGNN, LLM calls, answer normalisation, EM/F1
+graph_build/            (original) data loading, NER, graph construction, embeddings
+prompts/                (original) the 24 agents (roles.json) and question types per dataset
+scripts/                pipeline steps and analysis tools (run from the repository root)
+configs/                router configuration behind the reported results
+notebooks/              Kaggle / Colab notebooks per step
+results/<dataset>/      result tables and JSON (baselines, A1, router runs)
+docs/ORIGINAL_README.md the original authors' README
+agentrouter/, tests/    auxiliary compact re-implementation (`python -m agentrouter`, Gemini/CPU) and its tests;
+                        not used for the reported results
 ```
 
-| Bước | Script |
+| Step | Scripts |
 | --- | --- |
 | 1–3 | `build_graph_all.py`, `enrich_question_type.py`, `enrich_question_type_llm.py`, `reembed_json_to_pt.py` |
 | 4 | `precompute_cache_vllm.py`, `precompute_cache_llamacpp.py` |
-| 5 | `train_router.py`, `AgentTrainer.py` |
+| 5 | `train_router.py`, `AgentTrainer.py` (trainer module used by `train_router.py`) |
 | 6 | `run_router_experiments.py`, `compute_baselines.py`, `ablation_fixed_prior.py` |
-| Kiểm tra | `smoke_router.py` (graph giả, không cần dữ liệu) |
+| Analysis | `make_tables.py`, `bootstrap_ci.py` |
+| Checks | `smoke_router.py` (synthetic graphs, no data) |
 
-`data/`, `cache/`, `runs/`, `checkpoints/` không nằm trong repo.
+`data/`, `cache/`, `runs/` and `checkpoints/` are not tracked.
+
+---
+
+## Citation
+
+Please cite the original paper:
+
+```bibtex
+@inproceedings{zhang2026agentrouter,
+  title     = {{AgentRouter}: A Knowledge-Graph-Guided {LLM} Router for Collaborative Multi-Agent Question Answering},
+  author    = {Zhang, Zheyuan and Shi, Kaiwen and Yuan, Zhengqing and Wang, Zehong and Ma, Tianyi and
+               Murugesan, Keerthiram and Galassi, Vincent and Zhang, Chuxu and Ye, Yanfang},
+  booktitle = {Proceedings of the 64th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)},
+  pages     = {788--809},
+  year      = {2026},
+  publisher = {Association for Computational Linguistics},
+  url       = {https://aclanthology.org/2026.acl-long.33/}
+}
+```
+
+To cite this reproduction (code, answer cache or checkpoints), use [`CITATION.cff`](CITATION.cff) (GitHub: *Cite this repository*).
+
+---
+
+## License
+
+The original AgentRouter code (`agentrouter_train/`, `graph_build/`, `prompts/`, `docs/ORIGINAL_README.md` and the original scripts listed in [`LICENSE`](LICENSE)) was released by its authors without a license; all rights remain with them, and it is included here, with our modifications, only for non-commercial research reproduction. All other code in this repository is released under the MIT License. See [`LICENSE`](LICENSE) for the exact split.

@@ -1,0 +1,44 @@
+cff-version: 1.2.0
+message: "If you use this reproduction (code, answer cache or checkpoints), please cite it and the original AgentRouter paper."
+title: "AgentRouter reproduction on HotpotQA, 2WikiMultihopQA, NewsQA and TriviaQA"
+type: software
+authors:
+  - name: "AgentRouter reproduction contributors"
+repository-code: "https://github.com/nghon4maeri/knowledge-graph-guided-LLM-router-for-collaborative-multi-agent-question-answering"
+license: MIT
+date-released: "2026-12-20"
+keywords:
+  - LLM routing
+  - multi-agent question answering
+  - knowledge graph
+  - graph neural network
+  - reproducibility
+references:
+  - type: conference-paper
+    title: "AgentRouter: A Knowledge-Graph-Guided LLM Router for Collaborative Multi-Agent Question Answering"
+    authors:
+      - family-names: Zhang
+        given-names: Zheyuan
+      - family-names: Shi
+        given-names: Kaiwen
+      - family-names: Yuan
+        given-names: Zhengqing
+      - family-names: Wang
+        given-names: Zehong
+      - family-names: Ma
+        given-names: Tianyi
+      - family-names: Murugesan
+        given-names: Keerthiram
+      - family-names: Galassi
+        given-names: Vincent
+      - family-names: Zhang
+        given-names: Chuxu
+      - family-names: Ye
+        given-names: Yanfang
+    collection-title: "Proceedings of the 64th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)"
+    publisher:
+      name: "Association for Computational Linguistics"
+    year: 2026
+    start: 788
+    end: 809
+    url: "https://aclanthology.org/2026.acl-long.33/"

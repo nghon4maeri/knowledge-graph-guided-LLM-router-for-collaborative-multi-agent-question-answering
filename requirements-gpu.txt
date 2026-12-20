@@ -1,0 +1,9 @@
+# Step 4 (agent answers) on GPU. Results were produced on Kaggle 2x T4 notebooks that
+# installed the latest vllm at run time (December 2026); the exact version was not recorded.
+-r requirements.txt
+vllm
+kaggle          # download the published graphs, answer cache and checkpoints
+
+# gpt-oss-20b on T4 (sm75) runs through llama.cpp built from source:
+#   cmake -B build -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=75 && cmake --build build -j --target llama-server
+# see notebooks/04b_answer_generation_mixtral_gptoss.ipynb
